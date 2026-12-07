@@ -498,6 +498,27 @@
     }
     .toast.show{display:block}
 
+    .detail-card{width:min(760px,100%);max-height:calc(100vh - 44px);overflow-y:auto;padding:0}
+    .detail-media{height:230px;background:#eaf0f3;border-radius:26px 26px 0 0;overflow:hidden}
+    .detail-media img{width:100%;height:100%;object-fit:cover}
+    .detail-body{padding:26px 30px 30px}
+    .detail-body h3{color:var(--navy);font-size:30px;margin:6px 0 8px;letter-spacing:-.02em}
+    .detail-body p{color:var(--muted);margin:0 0 18px}
+    .spec-table{width:100%;border-collapse:collapse;margin:0 0 20px;font-size:14px}
+    .spec-table th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#51636f;padding:10px 12px;border-bottom:2px solid var(--line)}
+    .spec-table td{padding:13px 12px;border-bottom:1px solid #edf1f3;color:var(--navy);font-weight:650}
+    .spec-table tr:last-child td{border-bottom:0}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+    .chip{display:inline-flex;gap:7px;align-items:center;background:#e5f2ed;color:var(--green);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:750}
+    .detail-note{font-size:13px;color:var(--muted);margin:0 0 20px}
+    @media(max-width:640px){
+      .detail-media{height:170px}
+      .detail-body{padding:22px 20px 24px}
+      .detail-body h3{font-size:26px}
+      .spec-table th,.spec-table td{padding:10px 8px}
+      .detail-card .modal-actions .btn{flex:1}
+    }
+
     @media(max-width:960px){
       .navlinks{display:none}
       .actions .btn{display:none}
@@ -667,7 +688,7 @@
                 <button class="product-cta" data-quote data-product="Tarima de barrote">
                   <span>Cotizar tarima de barrote</span><span>→</span>
                 </button>
-                <button class="details-link" type="button">Ver detalles</button>
+                <button class="details-link" type="button" data-details="barrote">Ver detalles</button>
               </div>
             </div>
           </article>
@@ -684,7 +705,7 @@
                 <button class="product-cta" data-quote data-product="Tarima de tacón">
                   <span>Cotizar tarima de tacón</span><span>→</span>
                 </button>
-                <button class="details-link" type="button">Ver detalles</button>
+                <button class="details-link" type="button" data-details="tacon">Ver detalles</button>
               </div>
             </div>
           </article>
@@ -864,7 +885,7 @@
           </div>
           <div class="field">
             <label>Teléfono</label>
-            <input name="telefono" id="fTelefono" type="tel" placeholder="55 0000 0000">
+            <input name="telefono" id="fTelefono" type="tel" inputmode="numeric" pattern="[0-9]{10}" autocomplete="tel-national" title="Escribe exactamente 10 dígitos, solo números" placeholder="10 dígitos, ej. 5564191260">
           </div>
           <div class="field">
             <label>Correo</label>
@@ -896,6 +917,32 @@
     </div>
   </div>
 
+  <div class="modal" id="detailModal" aria-hidden="true">
+    <div class="modal-card detail-card" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <button class="close" id="closeDetail" aria-label="Cerrar">×</button>
+      <div class="detail-media"><img id="detailImg" src="" alt=""></div>
+      <div class="detail-body">
+        <div class="eyebrow">Detalles del producto</div>
+        <h3 id="detailTitle"></h3>
+        <p id="detailDesc"></p>
+        <table class="spec-table">
+          <thead><tr><th>Modelo / calidad</th><th>Medidas</th></tr></thead>
+          <tbody id="detailRows"></tbody>
+        </table>
+        <div class="chips">
+          <span class="chip">✓ Libre de plagas</span>
+          <span class="chip">✓ Material de calidad</span>
+          <span class="chip">✓ Entrega inmediata</span>
+        </div>
+        <p class="detail-note">¿Necesitas tratamiento térmico? Indícalo en tu cotización.</p>
+        <div class="modal-actions" style="margin-top:0">
+          <button type="button" class="btn btn-secondary" id="cancelDetail">Cerrar</button>
+          <button type="button" class="btn btn-primary" id="detailQuote">Cotizar esta tarima →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast">Abriendo WhatsApp con tu solicitud…</div>
 
   <script>
@@ -905,19 +952,90 @@
     const menuBtn = document.getElementById('menuBtn');
     const mobilePanel = document.getElementById('mobilePanel');
 
+    function openQuote(product){
+      if (product) {
+        const p = product.toLowerCase();
+        let idx = [...productSelect.options].findIndex(o => o.textContent.toLowerCase() === p);
+        if (idx < 0 && p.includes('tratamiento')) idx = [...productSelect.options].findIndex(o => o.textContent.toLowerCase().includes('tratamiento'));
+        if (idx >= 0) productSelect.selectedIndex = idx;
+      } else {
+        productSelect.selectedIndex = 0;
+      }
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden','false');
+    }
+
     document.querySelectorAll('[data-quote]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const product = btn.dataset.product;
-        if (product) {
-          [...productSelect.options].forEach((o,i) => {
-            if (o.textContent.toLowerCase().includes(product.toLowerCase().split(' ')[0])) {
-              productSelect.selectedIndex = i;
-            }
-          });
-        }
-        modal.classList.add('open');
-        modal.setAttribute('aria-hidden','false');
+      btn.addEventListener('click', () => openQuote(btn.dataset.product));
+    });
+
+    // ---- Detalles de producto ----
+    const MEDIDA = '1.00 × 1.20 m (40" × 48")';
+    const DETALLES = {
+      barrote: {
+        titulo: 'Tarima de barrote',
+        img: 'img/carr1.jpeg',
+        desc: 'Tarima de barrote disponible en tres calidades para necesidades industriales y logísticas.',
+        producto: 'Tarima de barrote',
+        filas: [['Primera calidad', MEDIDA], ['Segunda calidad', MEDIDA], ['Tercera calidad', MEDIDA]]
+      },
+      tacon: {
+        titulo: 'Tarima de tacón',
+        img: 'img/carr2.jpeg',
+        desc: 'Alternativas para diferentes requerimientos de carga, manipulación y almacenamiento.',
+        producto: 'Tarima de tacón',
+        filas: [['Tacón · Primera calidad', MEDIDA], ['Tacón · Segunda calidad', MEDIDA], ['Tacón grande · Segunda calidad', MEDIDA]]
+      }
+    };
+
+    const detailModal = document.getElementById('detailModal');
+    let detalleActual = null;
+
+    function openDetail(key){
+      const d = DETALLES[key];
+      if (!d) return;
+      detalleActual = d;
+      document.getElementById('detailTitle').textContent = d.titulo;
+      document.getElementById('detailDesc').textContent = d.desc;
+      const img = document.getElementById('detailImg');
+      img.src = d.img; img.alt = d.titulo;
+      const tbody = document.getElementById('detailRows');
+      tbody.innerHTML = '';
+      d.filas.forEach(([cal, med]) => {
+        const tr = document.createElement('tr');
+        const a = document.createElement('td'); a.textContent = cal;
+        const b = document.createElement('td'); b.textContent = med;
+        tr.append(a, b); tbody.appendChild(tr);
       });
+      detailModal.classList.add('open');
+      detailModal.setAttribute('aria-hidden','false');
+    }
+
+    function closeDetail(){
+      detailModal.classList.remove('open');
+      detailModal.setAttribute('aria-hidden','true');
+    }
+
+    document.querySelectorAll('[data-details]').forEach(btn => {
+      btn.addEventListener('click', () => openDetail(btn.dataset.details));
+    });
+    document.getElementById('closeDetail').onclick = closeDetail;
+    document.getElementById('cancelDetail').onclick = closeDetail;
+    detailModal.addEventListener('click', e => { if (e.target === detailModal) closeDetail(); });
+    document.getElementById('detailQuote').addEventListener('click', () => {
+      const producto = detalleActual && detalleActual.producto;
+      closeDetail();
+      openQuote(producto);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { closeDetail(); closeModal(); }
+    });
+
+    // ---- Teléfono: solo 10 dígitos ----
+    const tel = document.getElementById('fTelefono');
+    tel.addEventListener('input', () => {
+      tel.value = tel.value.replace(/\D/g, '').slice(0, 10);
+      tel.setCustomValidity(tel.value && tel.value.length !== 10 ? 'El teléfono debe tener exactamente 10 dígitos' : '');
     });
 
     function closeModal(){
